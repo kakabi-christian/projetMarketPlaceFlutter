@@ -1,7 +1,9 @@
+import 'package:djangomobile/screens/client/post_feed_screen.dart';
 import 'package:flutter/material.dart';
 import 'conversations_screen.dart';
-import 'artisan_list_screen.dart'; // NOUVEL IMPORTATION
+import 'artisan_list_screen.dart';
 import '../../models/user_model.dart';
+// NOUVEL IMPORTATION : Le PostFeedScreen que nous avons créé
 
 class ClientDashboardScreen extends StatefulWidget {
   final User user;
@@ -16,26 +18,26 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   int _selectedIndex = 0;
 
   // Liste des pages
-  final List<Widget> _pages = [];
+  late final List<Widget> _pages; // Changement à 'late final'
 
   @override
   void initState() {
     super.initState();
-    // Les pages utilisées dans l'IndexedStack ne sont pas la source de l'erreur
-    // car elles ne naviguent pas vers ArtisanListScreen
-    _pages.addAll([
+    // MISE À JOUR : Remplacement de la page "Explorer" par PostFeedScreen
+    _pages = [
       _buildHomePage(),
-      _buildExplorePage(),
+      const PostFeedScreen(), // NOUVEAU: Flux de posts avec scroll infini
       _buildFavoritesPage(),
-      _buildMessagesPage(), // La page Messages est ici, mais le BottomNav la contourne
+      _buildMessagesPage(), 
       _buildProfilePage(),
-    ]);
+    ];
   }
 
   // MISE À JOUR : Intercepte le clic sur "Messages" (index 3) pour naviguer
   void _onItemTapped(int index) {
     if (index == 3) {
-      _navigateToArtisanListForMessage(); // Ouvre la liste des artisans dans un nouvel écran
+      // NOTE: Vous pourriez aussi naviguer vers votre écran de conversations directement ici
+      _navigateToArtisanListForMessage(); 
     } else {
       setState(() {
         _selectedIndex = index;
@@ -48,7 +50,6 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        // CORRECTION APPLIQUÉE ICI
         builder: (_) => ArtisanListScreen(currentUserId: widget.user.id),
       ),
     );
@@ -59,11 +60,21 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        // CORRECTION APPLIQUÉE ICI
-        builder: (_) => ArtisanListScreen(currentUserId: widget.user.id), // Ouvre la liste des artisans
+        builder: (_) => ArtisanListScreen(currentUserId: widget.user.id), 
       ),
     );
   }
+  
+  // NOUVELLE FONCTION : Navigation vers l'écran de création de post
+  void _navigateToCreatePost() {
+     // TODO: Remplacer ce SnackBar par la navigation vers votre écran de création de post
+     ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('TODO: Naviguer vers l\'écran de création de post'),
+        ),
+      );
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -74,13 +85,11 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
         elevation: 0,
         automaticallyImplyLeading: false,
         actions: [
-          if (_selectedIndex == 1) // Bouton + visible uniquement sur Explorer
+          if (_selectedIndex == 1) // Bouton + visible uniquement sur Explorer (Flux de posts)
             IconButton(
               icon: const Icon(Icons.add_circle_outline, size: 28),
               tooltip: 'Publier',
-              onPressed: () {
-                _showPublishDialog(context);
-              },
+              onPressed: _navigateToCreatePost, // APPEL DE LA NOUVELLE FONCTION
             ),
           IconButton(
             icon: const Icon(Icons.logout_rounded),
@@ -130,7 +139,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
       case 0:
         return 'Accueil';
       case 1:
-        return 'Explorer';
+        return 'Actualités Artisans'; // Changement de titre pour refléter le flux
       case 2:
         return 'Mes Favoris';
       case 3:
@@ -147,7 +156,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
       case 0:
         return const Color(0xFF6366F1); // Indigo
       case 1:
-        return const Color(0xFFEC4899); // Rose
+        return const Color(0xFFEC4899); // Rose (Thème de l'actualité)
       case 2:
         return const Color(0xFFF59E0B); // Orange
       case 3:
@@ -159,7 +168,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     }
   }
 
-  // ==================== PAGE ACCUEIL ====================
+  // ==================== PAGE ACCUEIL (inchangée) ====================
   Widget _buildHomePage() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -232,9 +241,9 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
           ),
           const SizedBox(height: 24),
 
-          // Barre de recherche (MAJ : ajout d'un InkWell pour la navigation)
+          // Barre de recherche
           InkWell(
-            onTap: _navigateToArtisanList, // Appelle la fonction de navigation (maintenant corrigée)
+            onTap: _navigateToArtisanList, 
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
@@ -264,7 +273,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
           ),
           const SizedBox(height: 24),
 
-          // Actions rapides (inchangé sauf pour le onTap de 'Rechercher')
+          // Actions rapides
           const Text(
             'Actions rapides',
             style: TextStyle(
@@ -288,7 +297,6 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                 title: 'Rechercher',
                 subtitle: 'Trouver un artisan',
                 color: const Color(0xFF6366F1),
-                // MAJ: Navigue vers ArtisanListScreen (via fonction corrigée)
                 onTap: _navigateToArtisanList,
               ),
               _buildActionCard(
@@ -348,18 +356,9 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
   }
 
   // ==================== PAGE EXPLORER (ACTUALITÉS) ====================
-  Widget _buildExplorePage() {
-    return Container(
-      color: Colors.grey[100],
-      child: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: 10,
-        itemBuilder: (context, index) => _buildPostCard(index),
-      ),
-    );
-  }
+  // SUPPRIMÉ : _buildExplorePage est remplacé par PostFeedScreen dans _pages
 
-  // ==================== PAGE FAVORIS ====================
+  // ==================== PAGE FAVORIS (inchangée) ====================
   Widget _buildFavoritesPage() {
     return Container(
       color: Colors.grey[100],
@@ -385,10 +384,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     );
   }
 
-  // ==================== PAGE MESSAGES ====================
-  // Cette page est conservée dans l'IndexedStack (index 3),
-  // mais elle n'est plus accessible par le BottomNavigationBar car
-  // _onItemTapped navigue directement vers ArtisanListScreen (ou ConversationsScreen)
+  // ==================== PAGE MESSAGES (inchangée) ====================
   Widget _buildMessagesPage() {
     return Container(
       color: Colors.grey[100],
@@ -438,7 +434,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     );
   }
 
-  // ==================== PAGE PROFIL ====================
+  // ==================== PAGE PROFIL (inchangée) ====================
   Widget _buildProfilePage() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -503,7 +499,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
       ),
     );
   }
-  // ==================== WIDGETS UTILITAIRES ====================
+  // ==================== WIDGETS UTILITAIRES (inchangés) ====================
 
   Widget _buildActionCard({
     required IconData icon,
@@ -619,98 +615,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     );
   }
 
-  Widget _buildPostCard(int index) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // En-tête du post
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: const Color(0xFFEC4899),
-                  child: Text(
-                    'A${index + 1}',
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Artisan ${index + 1}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                      Text(
-                        'Il y a ${index + 1}h',
-                        style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(icon: const Icon(Icons.more_vert), onPressed: () {}),
-              ],
-            ),
-          ),
-          // Image du post
-          Container(
-            height: 200,
-            color: Colors.grey[300],
-            child: const Center(
-              child: Icon(Icons.image, size: 50, color: Colors.white),
-            ),
-          ),
-          // Actions
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.favorite_border),
-                  color: const Color(0xFFEC4899),
-                  onPressed: () {},
-                ),
-                const Text('24'),
-                const SizedBox(width: 16),
-                IconButton(
-                  icon: const Icon(Icons.comment_outlined),
-                  color: const Color(0xFF6366F1),
-                  onPressed: () {},
-                ),
-                const Text('8'),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.bookmark_border),
-                  color: const Color(0xFFF59E0B),
-                  onPressed: () {},
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  // SUPPRIMÉ : _buildPostCard est remplacé par la logique dans PostFeedScreen
 
   Widget _buildProfileInfoCard(IconData icon, String label, String value) {
     return Container(
@@ -755,7 +660,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     );
   }
 
-  // Dialog de publication
+  // Dialog de publication (MAJ: utilise la nouvelle fonction de navigation)
   void _showPublishDialog(BuildContext context) {
     showDialog(
       context: context,
@@ -780,11 +685,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
           ElevatedButton.icon(
             onPressed: () {
               Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Fonction de publication en développement'),
-                ),
-              );
+              _navigateToCreatePost(); // Appel de la nouvelle fonction
             },
             icon: const Icon(Icons.photo_camera),
             label: const Text('Photo'),
@@ -800,7 +701,7 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     );
   }
 
-  // Dialog de déconnexion
+  // Dialog de déconnexion (inchangé)
   void _showLogoutDialog(BuildContext context) {
     showDialog(
       context: context,

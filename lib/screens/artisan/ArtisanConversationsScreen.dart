@@ -55,14 +55,7 @@ class _ArtisanConversationsScreenState extends State<ArtisanConversationsScreen>
       appBar: AppBar(
         elevation: 0,
         backgroundColor: const Color(0xff075E54),
-        title: const Text(
-          'Mes Conversations',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
           IconButton(
