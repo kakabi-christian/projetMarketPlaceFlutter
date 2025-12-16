@@ -1,12 +1,11 @@
+import 'package:djangomobile/screens/login_screen.dart';
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
-import '../services/artisan_service.dart';
 import '../models/user_model.dart';
-import '../models/artisan_model.dart';
-import 'artisan_step2_screen.dart';
-import 'login_screen.dart';
+import 'artisan_step2_screen.dart'; // <-- Import de la prochaine étape
 
 class RegisterArtisanScreen extends StatefulWidget {
+  // CORRECTION: La déclaration de la const doit être faite comme ceci dans un StatefulWidget
   const RegisterArtisanScreen({Key? key}) : super(key: key);
 
   @override
@@ -27,90 +26,62 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
   void _register() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
+      
+      User? user = await AuthService.registerArtisan(
+        nom: _nomController.text,
+        prenom: _prenomController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+        telephone: _telephoneController.text,
+        ville: _villeController.text,
+      );
 
-      try {
-        // 1️⃣ Créer UNIQUEMENT l'utilisateur (comme pour le client)
-        User? user = await AuthService.registerArtisan(
-          nom: _nomController.text.trim(),
-          prenom: _prenomController.text.trim(),
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
-          telephone: _telephoneController.text.trim(),
-          ville: _villeController.text.trim(),
-        );
+      setState(() => _isLoading = false);
 
-        setState(() => _isLoading = false);
-
-        if (user != null) {
-          // ✅ Succès - Afficher le message
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(
-                children: const [
-                  Icon(Icons.check_circle, color: Colors.white),
-                  SizedBox(width: 12),
-                  Text('Compte créé avec succès !'),
-                ],
-              ),
-              backgroundColor: Colors.green,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-
-          // 2️⃣ Navigation vers l'étape 2 avec le userId
-          await Future.delayed(const Duration(milliseconds: 500));
-          if (mounted) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ArtisanStep2Screen(userId: user.id),
-              ),
-            );
-          }
-        } else {
-          // ❌ Échec - Email déjà utilisé ou autre erreur
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(
-                children: const [
-                  Icon(Icons.error, color: Colors.white),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Cet email est déjà utilisé. Veuillez vous connecter ou utiliser un autre email.',
-                    ),
-                  ),
-                ],
-              ),
-              backgroundColor: Colors.redAccent,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              duration: const Duration(seconds: 4),
-            ),
-          );
-        }
-      } catch (e) {
-        setState(() => _isLoading = false);
+      if (user != null) {
+        // Succès de l'inscription
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
-              children: [
-                const Icon(Icons.error, color: Colors.white),
-                const SizedBox(width: 12),
-                Expanded(child: Text('Erreur: $e')),
+              children: const [
+                Icon(Icons.check_circle, color: Colors.white),
+                SizedBox(width: 12),
+                Text('Inscription réussie ! Passage à l\'étape professionnelle.'),
+              ],
+            ),
+            backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+        
+        // >>> MODIFICATION CLÉ : Redirection vers ArtisanStep2Screen avec l'ID de l'utilisateur
+        await Future.delayed(const Duration(milliseconds: 500));
+        if (mounted) {
+          Navigator.pushReplacement( 
+            context,
+            MaterialPageRoute(
+              builder: (context) => ArtisanStep2Screen(
+                userId: user.id, // PASSAGE DE L'ID
+              ),
+            ),
+          );
+        }
+      } else {
+        // Échec de l'inscription
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: const [
+                Icon(Icons.error, color: Colors.white),
+                SizedBox(width: 12),
+                Text('Échec de l\'inscription. Veuillez réessayer.'),
               ],
             ),
             backgroundColor: Colors.redAccent,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
       }
@@ -121,7 +92,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
     return InputDecoration(
       labelText: label,
       labelStyle: TextStyle(color: Colors.grey[700], fontSize: 14),
-      prefixIcon: Icon(icon, color: const Color(0xFFFF6B35), size: 22),
+      prefixIcon: Icon(icon, color: const Color(0xFF6366F1), size: 22),
       filled: true,
       fillColor: Colors.grey[50],
       enabledBorder: OutlineInputBorder(
@@ -130,7 +101,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFFF6B35), width: 2),
+        borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -152,7 +123,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
         elevation: 0,
         backgroundColor: Colors.white,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Color(0xFFFF6B35)),
+          icon: const Icon(Icons.arrow_back_ios, color: Color(0xFF6366F1)),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -165,38 +136,10 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 10),
-
-                // Logo Artisan
-                Center(
-                  child: Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFF6B35), Color(0xFFFF8E53)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFFF6B35).withOpacity(0.3),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.construction_rounded,
-                      size: 50,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 30),
-
+                
                 // Header
                 const Text(
-                  'Devenir Artisan',
+                  'Créer un compte Artisan', // Titre mis à jour
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
@@ -206,7 +149,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Créez votre compte professionnel',
+                  'Étape 1 : Vos informations personnelles', // Sous-titre mis à jour
                   style: TextStyle(
                     fontSize: 16,
                     color: Colors.grey[600],
@@ -219,8 +162,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                 TextFormField(
                   controller: _nomController,
                   decoration: _inputDecoration('Nom', Icons.person_outline),
-                  validator: (value) =>
-                      value!.isEmpty ? 'Le nom est requis' : null,
+                  validator: (value) => value!.isEmpty ? 'Le nom est requis' : null,
                 ),
                 const SizedBox(height: 16),
 
@@ -228,8 +170,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                 TextFormField(
                   controller: _prenomController,
                   decoration: _inputDecoration('Prénom', Icons.person_outline),
-                  validator: (value) =>
-                      value!.isEmpty ? 'Le prénom est requis' : null,
+                  validator: (value) => value!.isEmpty ? 'Le prénom est requis' : null,
                 ),
                 const SizedBox(height: 16),
 
@@ -253,13 +194,10 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                   decoration: InputDecoration(
                     labelText: 'Mot de passe',
                     labelStyle: TextStyle(color: Colors.grey[700], fontSize: 14),
-                    prefixIcon: const Icon(Icons.lock_outline,
-                        color: Color(0xFFFF6B35), size: 22),
+                    prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF6366F1), size: 22),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _isPasswordVisible
-                            ? Icons.visibility_off
-                            : Icons.visibility,
+                        _isPasswordVisible ? Icons.visibility_off : Icons.visibility,
                         color: Colors.grey[600],
                         size: 22,
                       ),
@@ -275,8 +213,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide:
-                          const BorderSide(color: Color(0xFFFF6B35), width: 2),
+                      borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2),
                     ),
                     errorBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -286,8 +223,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                       borderRadius: BorderRadius.circular(16),
                       borderSide: const BorderSide(color: Colors.red, width: 2),
                     ),
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   ),
                   validator: (value) {
                     if (value!.isEmpty) return 'Le mot de passe est requis';
@@ -302,18 +238,13 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                   controller: _telephoneController,
                   keyboardType: TextInputType.phone,
                   decoration: _inputDecoration('Téléphone', Icons.phone_outlined),
-                  validator: (value) =>
-                      value!.isEmpty ? 'Le téléphone est requis' : null,
                 ),
                 const SizedBox(height: 16),
 
                 // Ville
                 TextFormField(
                   controller: _villeController,
-                  decoration:
-                      _inputDecoration('Ville', Icons.location_on_outlined),
-                  validator: (value) =>
-                      value!.isEmpty ? 'La ville est requise' : null,
+                  decoration: _inputDecoration('Ville', Icons.location_on_outlined),
                 ),
                 const SizedBox(height: 32),
 
@@ -324,7 +255,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _register,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFF6B35),
+                      backgroundColor: const Color(0xFF6366F1),
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
@@ -342,7 +273,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                             ),
                           )
                         : const Text(
-                            'Créer mon compte artisan',
+                            'S\'inscrire (Étape 1/3)',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
@@ -376,7 +307,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                       child: const Text(
                         'Se connecter',
                         style: TextStyle(
-                          color: Color(0xFFFF6B35),
+                          color: Color(0xFF6366F1),
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
@@ -384,6 +315,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 40),
                 const SizedBox(height: 40),
               ],
             ),

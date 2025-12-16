@@ -1,6 +1,10 @@
 class Artisan {
   final int id;
   final int userId;
+  final String
+  nom; // prénom/nom du propriétaire (s'il est fourni par le backend)
+  final String prenom;
+  final double? rating;
   final String? description;
   final String? adresse;
   final double? latitude;
@@ -10,6 +14,9 @@ class Artisan {
   Artisan({
     required this.id,
     required this.userId,
+    this.nom = '',
+    this.prenom = '',
+    this.rating,
     this.description,
     this.adresse,
     this.latitude,
@@ -21,7 +28,12 @@ class Artisan {
   factory Artisan.fromJson(Map<String, dynamic> json) {
     return Artisan(
       id: json['id'],
-      userId: json['user_id'],
+      userId: json['user_id'] ?? json['user'] ?? 0,
+      nom: json['nom'] ?? json['nom_complete'] ?? '',
+      prenom: json['prenom'] ?? '',
+      rating: json['rating'] != null
+          ? double.tryParse(json['rating'].toString())
+          : null,
       description: json['description'],
       adresse: json['adresse'],
       latitude: (json['latitude'] != null)

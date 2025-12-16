@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import '../services/artisan_service.dart'; // Assurez-vous que ce chemin est correct
-import 'login_screen.dart'; // Assurez-vous que ce chemin est correct
+// 1. IMPORTS NÉCESSAIRES AJOUTÉS
+import '../services/artisan_service.dart';
+import 'login_screen.dart';
+import 'artisan_kyc_screen.dart'; // <-- Nouvelle destination
+import '../models/artisan_model.dart'; // Assurez-vous d'avoir ce modèle pour récupérer l'ID
 
 class ArtisanStep2Screen extends StatefulWidget {
   final int userId;
 
-  const ArtisanStep2Screen({
-    Key? key,
-    required this.userId,
-  }) : super(key: key);
+  const ArtisanStep2Screen({Key? key, required this.userId}) : super(key: key);
 
   @override
   State<ArtisanStep2Screen> createState() => _ArtisanStep2ScreenState();
@@ -35,8 +35,7 @@ class _ArtisanStep2ScreenState extends State<ArtisanStep2Screen> {
       try {
         // Préparer les données
         Map<String, dynamic> data = {
-          // CORRECTION: Utiliser 'user' pour correspondre au champ attendu par le backend Django
-          'user': widget.userId, 
+          'user': widget.userId,
           'description': _descriptionController.text.trim(),
           'adresse': _adresseController.text.trim(),
         };
@@ -51,52 +50,54 @@ class _ArtisanStep2ScreenState extends State<ArtisanStep2Screen> {
           if (lon != null) data['longitude'] = lon;
         }
 
-        // Appel au service
-        final artisan = await ArtisanService.createArtisan(data);
-        
-        // Déterminer le succès en vérifiant si un objet Artisan a été retourné
-        bool success = artisan != null;
+        // Appel au service (il retourne un objet Artisan ou null)
+        final Artisan? artisan = await ArtisanService.createArtisan(data);
 
         setState(() => _isLoading = false);
 
-        if (success) {
+        // LOGIQUE DE REDIRECTION MISE À JOUR
+        if (artisan != null) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Row(
                 children: const [
                   Icon(Icons.check_circle, color: Colors.white),
                   SizedBox(width: 12),
-                  Text('Profil artisan complété avec succès !'),
+                  Text('Profil professionnel créé. Étape 3 : Documents KYC.'),
                 ],
               ),
-              backgroundColor: Colors.green,
+              backgroundColor:
+                  Colors.blueAccent, // Couleur pour indiquer l'étape suivante
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
-              duration: const Duration(seconds: 2),
+              duration: const Duration(seconds: 3),
             ),
           );
 
-          // Redirection vers la page de connexion
-          await Future.delayed(const Duration(seconds: 2));
+          // REDIRECTION VERS L'ÉCRAN KYC AVEC L'ID DE L'ARTISAN
+          await Future.delayed(const Duration(milliseconds: 500));
           if (mounted) {
-            Navigator.pushAndRemoveUntil(
+            Navigator.pushReplacement(
+              // pushReplacement pour ne pas revenir à l'étape 2
               context,
               MaterialPageRoute(
-                builder: (context) => const LoginScreen(),
+                builder: (context) => ArtisanKYCScreen(
+                  artisanId: artisan.id, // <-- Passage de l'ID crucial
+                ),
               ),
-              (route) => false,
             );
           }
         } else {
+          // GESTION ERREUR DE CRÉATION
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Row(
                 children: const [
                   Icon(Icons.error, color: Colors.white),
                   SizedBox(width: 12),
-                  Text('Erreur lors de la mise à jour du profil'),
+                  Text('Erreur lors de la création du profil artisan.'),
                 ],
               ),
               backgroundColor: Colors.redAccent,
@@ -183,15 +184,20 @@ class _ArtisanStep2ScreenState extends State<ArtisanStep2Screen> {
               children: [
                 const SizedBox(height: 20),
 
-                // Indicateur de progression
+                // Indicateur de progression (mis à jour pour l'étape 3 KYC)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     _buildProgressDot(true, '1'),
                     _buildProgressLine(true),
                     _buildProgressDot(true, '2'),
-                    _buildProgressLine(false),
-                    _buildProgressDot(false, '3'),
+                    _buildProgressLine(
+                      true,
+                    ), // <-- Ligne maintenant active vers l'étape 3
+                    _buildProgressDot(
+                      false,
+                      '3',
+                    ), // <-- L'étape 3 est la prochaine
                   ],
                 ),
                 const SizedBox(height: 30),
@@ -238,10 +244,7 @@ class _ArtisanStep2ScreenState extends State<ArtisanStep2Screen> {
                 Center(
                   child: Text(
                     'Parlez-nous de votre activité',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.grey[600],
-                    ),
+                    style: TextStyle(fontSize: 16, color: Colors.grey[600]),
                   ),
                 ),
                 const SizedBox(height: 40),
@@ -254,9 +257,8 @@ class _ArtisanStep2ScreenState extends State<ArtisanStep2Screen> {
                     Icons.description_outlined,
                   ),
                   maxLines: 4,
-                  validator: (value) => value!.isEmpty
-                      ? 'La description est requise'
-                      : null,
+                  validator: (value) =>
+                      value!.isEmpty ? 'La description est requise' : null,
                 ),
                 const SizedBox(height: 16),
 
@@ -339,7 +341,7 @@ class _ArtisanStep2ScreenState extends State<ArtisanStep2Screen> {
                             ),
                           )
                         : const Text(
-                            'Terminer l\'inscription',
+                            'Continuer vers le KYC (Étape 3)', // Texte mis à jour
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
@@ -358,18 +360,39 @@ class _ArtisanStep2ScreenState extends State<ArtisanStep2Screen> {
   }
 
   Widget _buildProgressDot(bool isActive, String step) {
+    // Logique de progression mise à jour
+    bool isCurrentStep = step == '2';
+    bool isCompletedStep = step == '1';
+    bool isNextStep = step == '3';
+
+    Color dotColor;
+    Color textColor;
+
+    if (isCompletedStep) {
+      dotColor = const Color(0xFFFF6B35);
+      textColor = Colors.white;
+    } else if (isCurrentStep) {
+      // La couleur de l'étape 2 (courante) reste active/orange
+      dotColor = const Color(0xFFFF6B35);
+      textColor = Colors.white;
+    } else if (isNextStep) {
+      // La couleur de l'étape 3 (prochaine) peut être un bleu pour indiquer l'attente
+      dotColor = Colors.blueAccent.withOpacity(0.8);
+      textColor = Colors.white;
+    } else {
+      dotColor = Colors.grey[300]!;
+      textColor = Colors.grey[600]!;
+    }
+
     return Container(
       width: 40,
       height: 40,
-      decoration: BoxDecoration(
-        color: isActive ? const Color(0xFFFF6B35) : Colors.grey[300],
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
       child: Center(
         child: Text(
           step,
           style: TextStyle(
-            color: isActive ? Colors.white : Colors.grey[600],
+            color: textColor,
             fontWeight: FontWeight.bold,
             fontSize: 16,
           ),

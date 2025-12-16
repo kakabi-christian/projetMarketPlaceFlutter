@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../models/user_model.dart';
 import 'choice_register_screen.dart';
+import 'client/client_dashboard_screen.dart';
+import 'artisan/artisan_dashboard_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({Key? key}) : super(key: key);
@@ -43,11 +45,12 @@ class _LoginScreenState extends State<LoginScreen> {
             backgroundColor: Colors.green,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            duration: const Duration(seconds: 2),
           ),
         );
         
-        // TODO: Naviguer vers l'écran principal
-        // Navigator.pushReplacementNamed(context, '/home');
+        // ✅ Redirection selon le rôle
+        _navigateBasedOnRole(user);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -65,6 +68,44 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       }
     }
+  }
+
+  // ✅ Fonction de navigation selon le rôle
+  void _navigateBasedOnRole(User user) {
+    // Petite pause pour que le SnackBar s'affiche
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (user.role == 'CLIENT') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ClientDashboardScreen(user: user),
+          ),
+        );
+      } else if (user.role == 'ARTISAN') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ArtisanDashboardScreen(user: user),
+          ),
+        );
+      } else {
+        // Si le rôle est inconnu ou ADMIN, afficher un message
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: const [
+                Icon(Icons.warning, color: Colors.white),
+                SizedBox(width: 12),
+                Text('Rôle non reconnu. Contactez le support.'),
+              ],
+            ),
+            backgroundColor: Colors.orange,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
+    });
   }
 
   InputDecoration _inputDecoration(String label, IconData icon) {
@@ -153,6 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     fontSize: 16,
                     color: Colors.grey[600],
                     fontWeight: FontWeight.w400,
+                    
                   ),
                 ),
                 const SizedBox(height: 40),
