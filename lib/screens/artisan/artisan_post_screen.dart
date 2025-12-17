@@ -30,7 +30,7 @@ class _ArtisanPostsScreenState extends State<ArtisanPostsScreen> {
 
   void _loadPosts() {
     setState(() {
-      _postsFuture = PostService.getArtisanPosts(widget.artisanId);
+      _postsFuture = PostService.getPosts(artisanId: widget.artisanId);
     });
   }
 
@@ -364,4 +364,4 @@ class PostCard extends StatelessWidget {
       ),
     );
   }
-}
+} 

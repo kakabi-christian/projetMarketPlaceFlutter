@@ -1,4 +1,7 @@
 // lib/models/post_model.dart
+
+// --- Post Model ---
+import 'artisan_model.dart';
 class Post {
   final int id;
   final String titre;
@@ -6,8 +9,14 @@ class Post {
   final String? mediaUrl;
   final String mediaType;
   final double? mediaSize;
+  
+  // Compteurs
   final int likesCount;
   final int commentsCount;
+  
+  // ➡️ AJOUT 1 : Statut de like pour l'utilisateur actuel
+  final bool isLiked; 
+  
   final DateTime createdAt;
   final Artisan? artisan;
 
@@ -20,6 +29,7 @@ class Post {
     this.mediaSize,
     required this.likesCount,
     required this.commentsCount,
+    required this.isLiked, // ⬅️ NOUVEAU
     required this.createdAt,
     this.artisan,
   });
@@ -34,8 +44,39 @@ class Post {
       mediaSize: json['media_size']?.toDouble(),
       likesCount: json['likes_count'] ?? 0,
       commentsCount: json['comments_count'] ?? 0,
+      isLiked: json['is_liked'] ?? false, // ⬅️ NOUVEAU: Par défaut à false si l'API ne le fournit pas
       createdAt: DateTime.parse(json['created_at']),
       artisan: json['artisan'] != null ? Artisan.fromJson(json['artisan']) : null,
+    );
+  }
+
+  // ➡️ AJOUT 2 : Méthode copyWith
+  // Elle permet de créer une nouvelle instance du Post en changeant uniquement les champs spécifiés (comme likesCount ou isLiked)
+  Post copyWith({
+    int? id,
+    String? titre,
+    String? description,
+    String? mediaUrl,
+    String? mediaType,
+    double? mediaSize,
+    int? likesCount,
+    int? commentsCount,
+    bool? isLiked, // ⬅️ NOUVEAU PARAMÈTRE
+    DateTime? createdAt,
+    Artisan? artisan,
+  }) {
+    return Post(
+      id: id ?? this.id,
+      titre: titre ?? this.titre,
+      description: description ?? this.description,
+      mediaUrl: mediaUrl ?? this.mediaUrl,
+      mediaType: mediaType ?? this.mediaType,
+      mediaSize: mediaSize ?? this.mediaSize,
+      likesCount: likesCount ?? this.likesCount,
+      commentsCount: commentsCount ?? this.commentsCount,
+      isLiked: isLiked ?? this.isLiked, // ⬅️ MISE À JOUR
+      createdAt: createdAt ?? this.createdAt,
+      artisan: artisan ?? this.artisan,
     );
   }
 
@@ -49,40 +90,9 @@ class Post {
       'media_size': mediaSize,
       'likes_count': likesCount,
       'comments_count': commentsCount,
+      'is_liked': isLiked, // Optionnel, si vous sérialisez le modèle vers JSON
       'created_at': createdAt.toIso8601String(),
       'artisan': artisan?.toJson(),
-    };
-  }
-}
-
-class Artisan {
-  final int id;
-  final String nom;
-  final String prenom;
-  final bool isVerified;
-
-  Artisan({
-    required this.id,
-    required this.nom,
-    required this.prenom,
-    required this.isVerified,
-  });
-
-  factory Artisan.fromJson(Map<String, dynamic> json) {
-    return Artisan(
-      id: json['id'],
-      nom: json['nom'],
-      prenom: json['prenom'],
-      isVerified: json['is_verified'] ?? false,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'nom': nom,
-      'prenom': prenom,
-      'is_verified': isVerified,
     };
   }
 }

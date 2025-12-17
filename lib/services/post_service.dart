@@ -1,282 +1,213 @@
 // lib/services/post_service.dart
+
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-// Importer dart:io conditionnellement si vous le pouvez,
-// sinon laissons-le en `dynamic` comme vous l'avez fait pour l'exemple.
-// import 'dart:io' if (dart.library.io) 'dart:io';
 
 import '../models/post_model.dart';
-import 'api.dart';
+import '../models/post_comment_model.dart'; 
+import 'api.dart'; 
 
 class PostService {
-  // Créer un post (supporte File sur mobile et Uint8List sur web)
   static Future<Post?> createPost({
     required int artisanId,
     required String titre,
     required String description,
-    required dynamic mediaFile, // Peut être File ou Uint8List
+    required dynamic mediaFile,
     required String mediaType,
     required String filename,
   }) async {
     print('--- createPost START ---');
-    print('Payload: {artisanId: $artisanId, titre: $titre, mediaType: $mediaType, filename: $filename, isWeb: ${kIsWeb}}');
-    
-    final uri = Uri.parse('${Api.baseUrl}/posts/create/');
-    print('Target URL: $uri');
-
     try {
-      var request = http.MultipartRequest('POST', uri);
+      var request = http.MultipartRequest(
+        'POST',
+        Uri.parse('${Api.baseUrl}/posts/create/'),
+      );
 
-      // --- 1. Ajout des champs textuels ---
       request.fields['artisan_id'] = artisanId.toString();
       request.fields['titre'] = titre;
       request.fields['description'] = description;
       request.fields['media_type'] = mediaType;
-      print('Request fields set: ${request.fields}');
-
 
       http.MultipartFile multipartFile;
 
-      // --- 2. Gestion du Fichier (Web vs Mobile) ---
       if (kIsWeb) {
-        // Pour le Web : mediaFile est un Uint8List
-        if (mediaFile is! Uint8List) {
-          print('LOG ERROR: Sur Web, mediaFile doit être un Uint8List. Type reçu: ${mediaFile.runtimeType}');
-          return null;
-        }
-
         multipartFile = http.MultipartFile.fromBytes(
           'media_url',
-          mediaFile,
+          mediaFile as Uint8List,
           filename: filename,
         );
-        print('LOG: MultipartFile créé depuis Uint8List (Web), champ: media_url, filename: $filename');
       } else {
-        // Pour Mobile : mediaFile est un File
-        // Assumer que mediaFile a une propriété `path` et `length()` si c'est un File.
-        try {
-           final file = mediaFile as dynamic; // Utilisation de dynamic pour l'exemple
-          
-           var stream = http.ByteStream(file.openRead());
-           var length = await file.length();
-           
-           multipartFile = http.MultipartFile(
-             'media_url',
-             stream,
-             length,
-             filename: filename,
-           );
-           print('LOG: MultipartFile créé depuis File (Mobile), champ: media_url, filename: $filename, taille: $length bytes');
-        } catch (e) {
-          print('LOG ERROR: Échec de l\'accès aux propriétés du File (mobile). mediaFile.runtimeType: ${mediaFile.runtimeType}. Erreur: $e');
-          return null;
-        }
+        final file = mediaFile as dynamic; 
+        var stream = http.ByteStream(file.openRead());
+        var length = await file.length();
+        multipartFile = http.MultipartFile(
+          'media_url',
+          stream,
+          length,
+          filename: filename,
+        );
       }
 
       request.files.add(multipartFile);
-      print('LOG: File added to request. Total files: ${request.files.length}');
-
-
-      // --- 3. Envoi de la requête ---
       var streamedResponse = await request.send();
-      print('LOG: Request sent to server. Awaiting response...');
-
       var response = await http.Response.fromStream(streamedResponse);
-      print('LOG: Response received. Status code: ${response.statusCode}');
-      
-      // Afficher le body uniquement pour les codes d'erreur ou le succès
-      if (response.statusCode != 201) {
-        print('LOG ERROR BODY: ${response.body}');
-      } else {
-        print('LOG SUCCESS BODY (truncated): ${response.body.substring(0, response.body.length > 200 ? 200 : response.body.length)}...');
-      }
 
       if (response.statusCode == 201) {
         final data = jsonDecode(response.body);
-        print('LOG SUCCESS: Post created successfully (ID: ${data['post']['id'] ?? 'N/A'})');
         return Post.fromJson(data['post']);
       } else {
-        print('LOG FAILURE: Erreur création post. Status: ${response.statusCode}');
+        print('Erreur création post: ${response.body}');
         return null;
       }
     } catch (e) {
-      print('LOG FATAL EXCEPTION: Exception création post: $e');
+      print('Exception création post: $e');
       return null;
-    } finally {
-      print('--- createPost END ---');
     }
   }
 
-  // Récupérer tous les posts
-  static Future<List<Post>> getPosts({int page = 1, int pageSize = 10}) async {
+  static Future<List<Post>> getPosts({int page = 1, int pageSize = 10, int? artisanId}) async {
     print('--- getPosts START ---');
-    print('Parameters: {Page: $page, pageSize: $pageSize}');
-
-    final uri = Uri.parse('${Api.baseUrl}/posts/?page=$page&page_size=$pageSize');
-    print('Target URL: $uri');
-
-    try {
-      final response = await http.get(uri);
-
-      print('LOG: Response received. Status code: ${response.statusCode}');
-
-      if (response.statusCode != 200) {
-        print('LOG ERROR BODY: ${response.body}');
-      }
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        List<Post> posts = [];
-        for (var postJson in data['posts']) {
-          posts.add(Post.fromJson(postJson));
-        }
-        print('LOG SUCCESS: Number of posts retrieved: ${posts.length}');
-        return posts;
-      } else {
-        print('LOG FAILURE: Erreur récupération posts. Status: ${response.statusCode}');
-        return [];
-      }
-    } catch (e) {
-      print('LOG FATAL EXCEPTION: Exception récupération posts: $e');
-      return [];
-    } finally {
-      print('--- getPosts END ---');
-    }
-  }
-
-  // Récupérer les posts d'un artisan spécifique
-  static Future<List<Post>> getArtisanPosts(int artisanId) async {
-    print('--- getArtisanPosts START ---');
-    print('Parameters: {Artisan ID: $artisanId}');
+    String url = '${Api.baseUrl}/posts/?page=$page&page_size=$pageSize';
+    if (artisanId != null) url += '&artisan_id=$artisanId';
     
-    final uri = Uri.parse('${Api.baseUrl}/posts/?artisan_id=$artisanId');
-    print('Target URL: $uri');
-
     try {
-      final response = await http.get(uri);
-
-      print('LOG: Response received. Status code: ${response.statusCode}');
-
-      if (response.statusCode != 200) {
-        print('LOG ERROR BODY: ${response.body}');
-      }
+      final response = await http.get(Uri.parse(url));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        List<Post> posts = [];
-        for (var postJson in data['posts']) {
-          posts.add(Post.fromJson(postJson));
-        }
-        print('LOG SUCCESS: Number of artisan posts retrieved: ${posts.length}');
-        return posts;
+        return data['posts'].map<Post>((postJson) => Post.fromJson(postJson)).toList();
       } else {
-        print('LOG FAILURE: Erreur récupération posts artisan. Status: ${response.statusCode}');
+        print('Erreur récupération posts: ${response.body}');
         return [];
       }
     } catch (e) {
-      print('LOG FATAL EXCEPTION: Exception récupération posts artisan: $e');
+      print('Exception récupération posts: $e');
       return [];
-    } finally {
-      print('--- getArtisanPosts END ---');
     }
   }
 
-  // Récupérer un post spécifique
   static Future<Post?> getPostDetail(int postId) async {
     print('--- getPostDetail START ---');
-    print('Parameters: {Post ID: $postId}');
-
-    final uri = Uri.parse('${Api.baseUrl}/posts/$postId/');
-    print('Target URL: $uri');
-
     try {
-      final response = await http.get(uri);
-
-      print('LOG: Response received. Status code: ${response.statusCode}');
-
-      if (response.statusCode != 200) {
-        print('LOG ERROR BODY: ${response.body}');
+      final response = await http.get(Uri.parse('${Api.baseUrl}/posts/$postId/'));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return Post.fromJson(data['post']);
+      } else {
+        print('Erreur détail post: ${response.body}');
+        return null;
       }
+    } catch (e) {
+      print('Exception détail post: $e');
+      return null;
+    }
+  }
+
+  static Future<bool> deletePost(int postId) async {
+    print('--- deletePost START ---');
+    try {
+      final response = await http.delete(Uri.parse('${Api.baseUrl}/posts/$postId/delete/'));
+      return response.statusCode == 200;
+    } catch (e) {
+      print('Exception suppression post: $e');
+      return false;
+    }
+  }
+  
+  static Future<Map<String, dynamic>?> toggleLike({required int postId, required int userId}) async {
+    print('--- toggleLike START ---');
+    try {
+      final response = await http.post(
+        Uri.parse('${Api.baseUrl}/posts/$postId/like/'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'user_id': userId}),
+      );
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        print('LOG SUCCESS: Post detail retrieved successfully (Post ID: ${data['post']['id'] ?? 'N/A'})');
-        return Post.fromJson(data['post']);
+        return {'likes_count': data['likes_count'], 'is_liked': data['is_liked']};
       } else {
-        print('LOG FAILURE: Erreur détail post. Status: ${response.statusCode}');
+        print('Erreur toggleLike: ${response.body}');
         return null;
       }
     } catch (e) {
-      print('LOG FATAL EXCEPTION: Exception détail post: $e');
+      print('Exception toggleLike: $e');
       return null;
-    } finally {
-      print('--- getPostDetail END ---');
+    }
+  }
+  
+  static Future<List<PostComment>> getComments(int postId) async {
+    print('--- getComments START ---');
+    try {
+      final response = await http.get(Uri.parse('${Api.baseUrl}/posts/$postId/comments/'));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['success'] == true) {
+          final List<dynamic> commentsJson = data['comments'] ?? [];
+          return commentsJson.map((json) => PostComment.fromJson(json)).toList();
+        } else {
+          throw Exception(data['error'] ?? 'Échec récupération commentaires.');
+        }
+      } else {
+        print('Erreur getComments: ${response.body}');
+        return [];
+      }
+    } catch (e) {
+      print('Exception getComments: $e');
+      return [];
     }
   }
 
-  // Liker/Unliker un post
-  static Future<Map<String, dynamic>?> likePost({
+  static Future<PostComment?> createComment({
     required int postId,
     required int userId,
+    required String commentText,
   }) async {
-    print('--- likePost START ---');
-    print('Parameters: {Post ID: $postId, User ID: $userId}');
-
-    final uri = Uri.parse('${Api.baseUrl}/posts/$postId/like/');
-    final body = jsonEncode({'user_id': userId});
-    print('Target URL: $uri, Request Body: $body');
-
+    print('--- createComment START ---');
     try {
       final response = await http.post(
-        uri,
+        Uri.parse('${Api.baseUrl}/posts/$postId/comments/create/'),
         headers: {'Content-Type': 'application/json'},
-        body: body,
+        body: jsonEncode({'user_id': userId, 'commentaire': commentText}),
       );
 
-      print('LOG: Response received. Status code: ${response.statusCode}');
-      
-      if (response.statusCode == 200) {
-        print('LOG SUCCESS: Post liked/unliked successfully');
-        return jsonDecode(response.body);
+      if (response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        return PostComment.fromJson(data['comment']);
       } else {
-        print('LOG FAILURE: Erreur like post. Status: ${response.statusCode}. Body: ${response.body}');
+        print('Erreur création commentaire: ${response.body}');
         return null;
       }
     } catch (e) {
-      print('LOG FATAL EXCEPTION: Exception like post: $e');
+      print('Exception création commentaire: $e');
       return null;
-    } finally {
-      print('--- likePost END ---');
     }
   }
 
-  // Supprimer un post
-  static Future<bool> deletePost(int postId) async {
-    print('--- deletePost START ---');
-    print('Parameters: {Post ID: $postId}');
 
-    final uri = Uri.parse('${Api.baseUrl}/posts/$postId/delete/');
-    print('Target URL: $uri');
+  static Future<List<Post>> getPostsByArtisan(int artisanId) async {
+  print('--- getPostsByArtisan START ---');
+  try {
+    final response = await http.get(
+      Uri.parse('${Api.baseUrl}/artisan/$artisanId/posts/'),
+    );
 
-    try {
-      final response = await http.delete(uri);
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
 
-      print('LOG: Response received. Status code: ${response.statusCode}');
-
-      if (response.statusCode == 200) {
-        print('LOG SUCCESS: Post deleted successfully');
-        return true;
-      } else {
-        print('LOG FAILURE: Erreur suppression post. Status: ${response.statusCode}. Body: ${response.body}');
-        return false;
-      }
-    } catch (e) {
-      print('LOG FATAL EXCEPTION: Exception suppression post: $e');
-      return false;
-    } finally {
-      print('--- deletePost END ---');
+      final List<dynamic> postsJson = data['posts'] ?? [];
+      return postsJson.map((json) => Post.fromJson(json)).toList();
+    } else {
+      print('Erreur posts artisan: ${response.body}');
+      return [];
     }
+  } catch (e) {
+    print('Exception posts artisan: $e');
+    return [];
   }
 }
+}
+
+

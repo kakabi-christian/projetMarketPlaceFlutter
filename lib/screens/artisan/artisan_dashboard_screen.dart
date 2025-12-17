@@ -50,7 +50,7 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
       _buildHomePage(),
       _buildPostsPage(),
       _buildMessagesPage(), // <-- PAGE DE MESSAGES MISE À JOUR
-      _buildKYCPage(),
+  
       _buildProfilePage(),
     ];
   }
@@ -167,14 +167,7 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
             icon: Icon(Icons.message_rounded),
             label: 'Messages',
           ),
-          BottomNavigationBarItem(
-            icon: Icon(
-              widget.user.isVerified == true
-                  ? Icons.verified_user_rounded
-                  : Icons.pending_rounded,
-            ),
-            label: 'KYC',
-          ),
+         
           const BottomNavigationBarItem(
             icon: Icon(Icons.person_rounded),
             label: 'Profil',
@@ -356,16 +349,7 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
                           size: 20,
                         ),
                         const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Complétez votre KYC pour débloquer toutes les fonctionnalités',
-                            style: TextStyle(
-                              color: primaryOrange,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
+                        
                       ],
                     ),
                   ),
@@ -387,14 +371,7 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              Expanded(
-                child: _buildStatCard(
-                  title: 'Vues',
-                  value: '248',
-                  icon: Icons.visibility,
-                  color: primaryPurple, // Couleur Violet
-                ),
-              ),
+             
               const SizedBox(width: 12),
               Expanded(
                 child: _buildStatCard(
@@ -489,105 +466,6 @@ class _ArtisanDashboardScreenState extends State<ArtisanDashboardScreen> {
     return ArtisanConversationsScreen(currentUserId: widget.user.id);
   }
 
-  // ==================== PAGE KYC ====================
-  Widget _buildKYCPage() {
-    final bool isVerified = widget.user.isVerified == true;
-    final Color kycColor = isVerified ? primaryGreen : primaryOrange;
-
-    return SingleChildScrollView(
-      child: Container(
-        color: backgroundLight,
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Carte de statut KYC
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: kycColor, // Couleur dynamique (Vert ou Orange)
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: kycColor.withOpacity(0.3),
-                    blurRadius: 15,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    isVerified ? Icons.verified_user : Icons.pending_outlined,
-                    color: Colors.white,
-                    size: 40,
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isVerified
-                              ? 'Compte vérifié ✓'
-                              : 'Vérification en attente',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isVerified
-                              ? 'Votre compte a été vérifié avec succès. Toutes les fonctionnalités sont débloquées.'
-                              : 'Nous examinons vos documents. Cela peut prendre 24 à 48 heures.',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            // Bouton d'action si non vérifié
-            if (!isVerified)
-              Center(
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    // Logique pour naviguer vers l'écran de soumission de KYC
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Fonction Soumettre KYC en développement',
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.upload_file),
-                  label: const Text('Soumettre mes documents'),
-                  style: ElevatedButton.styleFrom(
-                    foregroundColor: Colors.white, // Texte en blanc
-                    backgroundColor: primaryOrange, // Bouton en Orange
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 32,
-                      vertical: 16,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
 
   // ==================== PAGE PROFIL ====================
   Widget _buildProfilePage() {

@@ -1,8 +1,8 @@
+// lib/models/artisan_model.dart
 class Artisan {
   final int id;
   final int userId;
-  final String
-  nom; // prénom/nom du propriétaire (s'il est fourni par le backend)
+  final String nom; // prénom/nom du propriétaire (s'il est fourni par le backend)
   final String prenom;
   final double? rating;
   final String? description;

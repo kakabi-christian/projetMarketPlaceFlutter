@@ -61,19 +61,39 @@ class _PostMediaViewerState extends State<PostMediaViewer> {
       widget.mediaUrl,
       fit: BoxFit.cover,
       width: double.infinity,
-      height: 250,
-      errorBuilder: (context, error, stackTrace) =>
-          const Center(child: Icon(Icons.broken_image, size: 50, color: Colors.grey)),
+      height: double.infinity, // Remplit tout l'espace disponible
+      errorBuilder: (context, error, stackTrace) => Container(
+        color: Colors.grey[200],
+        child: const Center(
+          child: Icon(Icons.broken_image, size: 50, color: Colors.grey),
+        ),
+      ),
       loadingBuilder: (context, child, loadingProgress) {
         if (loadingProgress == null) return child;
-        return const Center(child: CircularProgressIndicator());
+        return Container(
+          color: Colors.grey[100],
+          child: Center(
+            child: CircularProgressIndicator(
+              value: loadingProgress.expectedTotalBytes != null
+                  ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                  : null,
+            ),
+          ),
+        );
       },
     );
   }
 
   Widget _buildVideoPlayer() {
-    if (!_initialized) return const SizedBox(height: 250, child: Center(child: CircularProgressIndicator()));
-    
+    if (!_initialized) {
+      return Container(
+        color: Colors.black87,
+        child: const Center(
+          child: CircularProgressIndicator(color: Colors.white),
+        ),
+      );
+    }
+
     return GestureDetector(
       onTap: () {
         setState(() {
@@ -86,25 +106,98 @@ class _PostMediaViewerState extends State<PostMediaViewer> {
           }
         });
       },
-      child: AspectRatio(
-        aspectRatio: _videoController.value.aspectRatio,
+      child: Container(
+        width: double.infinity,
+        height: double.infinity,
+        color: Colors.black,
         child: Stack(
           alignment: Alignment.center,
           children: [
-            VideoPlayer(_videoController),
+            // Vidéo centrée avec fit cover
+            Center(
+              child: AspectRatio(
+                aspectRatio: _videoController.value.aspectRatio,
+                child: VideoPlayer(_videoController),
+              ),
+            ),
+            
+            // Overlay play button
             if (_showPlayButton)
               Container(
-                color: Colors.black.withOpacity(0.4),
-                child: const Center(
-                  child: Icon(Icons.play_circle_fill, size: 80, color: Colors.white),
+                color: Colors.black.withOpacity(0.3),
+                child: Center(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withOpacity(0.9),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.3),
+                          blurRadius: 10,
+                          spreadRadius: 2,
+                        ),
+                      ],
+                    ),
+                    padding: const EdgeInsets.all(16),
+                    child: const Icon(
+                      Icons.play_arrow,
+                      size: 48,
+                      color: Colors.black87,
+                    ),
+                  ),
                 ),
               ),
-            if (!_videoController.value.isBuffering && !_videoController.value.isPlaying && _showPlayButton)
-              const Positioned(
-                bottom: 10,
-                right: 10,
-                child: Icon(Icons.volume_up, color: Colors.white),
-              )
+            
+            // Indicateur vidéo en bas à droite
+            if (!_showPlayButton)
+              Positioned(
+                bottom: 12,
+                right: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.6),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: const [
+                      Icon(Icons.volume_up, color: Colors.white, size: 16),
+                      SizedBox(width: 4),
+                      Icon(Icons.videocam, color: Colors.white, size: 16),
+                    ],
+                  ),
+                ),
+              ),
+            
+            // Badge vidéo quand en pause
+            if (_showPlayButton)
+              Positioned(
+                top: 12,
+                left: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.7),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: const [
+                      Icon(Icons.play_circle_outline, color: Colors.white, size: 16),
+                      SizedBox(width: 4),
+                      Text(
+                        'Vidéo',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),

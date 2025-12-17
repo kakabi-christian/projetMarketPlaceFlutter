@@ -7,10 +7,10 @@ import '../../services/conversation_service.dart';
 
 class ArtisanConversationsScreen extends StatefulWidget {
   final int currentUserId;
-  
+
   const ArtisanConversationsScreen({
-    super.key, 
-    required this.currentUserId
+    super.key,
+    required this.currentUserId,
   });
 
   @override
@@ -55,7 +55,14 @@ class _ArtisanConversationsScreenState extends State<ArtisanConversationsScreen>
       appBar: AppBar(
         elevation: 0,
         backgroundColor: const Color(0xff075E54),
-        
+        title: const Text(
+          'Conversations Clients',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 20,
+          ),
+        ),
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
           IconButton(
@@ -82,6 +89,7 @@ class _ArtisanConversationsScreenState extends State<ArtisanConversationsScreen>
               ),
             );
           }
+
           if (snapshot.hasError) {
             return Center(
               child: Column(
@@ -107,10 +115,25 @@ class _ArtisanConversationsScreenState extends State<ArtisanConversationsScreen>
                     style: TextStyle(color: Colors.grey[600]),
                     textAlign: TextAlign.center,
                   ),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        _conversationsFuture = _fetchConversations();
+                      });
+                    },
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Réessayer'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xff075E54),
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
                 ],
               ),
             );
           }
+
           if (!snapshot.hasData || snapshot.data!.isEmpty) {
             return Center(
               child: Column(
@@ -206,6 +229,15 @@ class ConversationItem extends StatelessWidget {
     }
   }
 
+  String _getInitials(String name) {
+    if (name.isEmpty) return '?';
+    final parts = name.trim().split(' ');
+    if (parts.length >= 2) {
+      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    }
+    return name[0].toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool hasUnread = conversation.unreadCount > 0;
@@ -218,7 +250,7 @@ class ConversationItem extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-              // Avatar avec indicateur en ligne
+              // Avatar avec initiales
               Stack(
                 children: [
                   Container(
@@ -235,10 +267,15 @@ class ConversationItem extends StatelessWidget {
                         end: Alignment.bottomRight,
                       ),
                     ),
-                    child: const Icon(
-                      Icons.person,
-                      color: Colors.white,
-                      size: 28,
+                    child: Center(
+                      child: Text(
+                        _getInitials(conversation.interlocuteurNom),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
                   // Indicateur en ligne (optionnel)
@@ -258,7 +295,7 @@ class ConversationItem extends StatelessWidget {
                 ],
               ),
               const SizedBox(width: 16),
-              
+
               // Contenu de la conversation
               Expanded(
                 child: Column(
@@ -284,8 +321,8 @@ class ConversationItem extends StatelessWidget {
                           formatUpdatedAt(conversation.updatedAt),
                           style: TextStyle(
                             fontSize: 12,
-                            color: hasUnread 
-                                ? const Color(0xff075E54) 
+                            color: hasUnread
+                                ? const Color(0xff075E54)
                                 : Colors.grey[500],
                             fontWeight: hasUnread ? FontWeight.w600 : FontWeight.normal,
                           ),
