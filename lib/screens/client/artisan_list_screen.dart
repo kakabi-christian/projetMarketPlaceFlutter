@@ -16,22 +16,17 @@ class ArtisanCard extends StatelessWidget {
     required this.onTap,
   }) : super(key: key);
 
-  // Fonction pour obtenir les initiales en toute sécurité
   String _getInitials() {
     String initials = '';
-    
     if (artisan.prenom.isNotEmpty) {
       initials += artisan.prenom[0].toUpperCase();
     }
-    
     if (artisan.nom.isNotEmpty) {
       initials += artisan.nom[0].toUpperCase();
     }
-    
     return initials.isEmpty ? 'A' : initials;
   }
 
-  // Fonction pour obtenir le nom complet
   String _getFullName() {
     if (artisan.prenom.isEmpty && artisan.nom.isEmpty) {
       return 'Artisan';
@@ -117,24 +112,6 @@ class ArtisanCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    // Afficher le rating si disponible
-                    if (artisan.rating != null) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(Icons.star, size: 14, color: Colors.amber.shade600),
-                          const SizedBox(width: 4),
-                          Text(
-                            artisan.rating!.toStringAsFixed(1),
-                            style: TextStyle(
-                              color: Colors.grey.shade700,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -185,16 +162,17 @@ class _ArtisanListScreenState extends State<ArtisanListScreen> {
   @override
   void initState() {
     super.initState();
-    _futureArtisans = ArtisanService.getAllArtisans();
+    // Mise à jour : On passe le currentUserId pour filtrer uniquement les artisans contactés
+    _futureArtisans = ArtisanService.getAllArtisans(userId: widget.currentUserId);
   }
 
   Future<void> _refreshArtisans() async {
     setState(() {
-      _futureArtisans = ArtisanService.getAllArtisans();
+      // Mise à jour : Filtrage maintenu lors de l'actualisation
+      _futureArtisans = ArtisanService.getAllArtisans(userId: widget.currentUserId);
     });
   }
 
-  // Fonction pour obtenir le nom complet de manière sécurisée
   String _getArtisanFullName(Artisan artisan) {
     if (artisan.prenom.isEmpty && artisan.nom.isEmpty) {
       return 'Artisan';
@@ -204,7 +182,6 @@ class _ArtisanListScreenState extends State<ArtisanListScreen> {
 
   void _openConversation(Artisan artisan) async {
     final artisanUserId = artisan.userId;
-    
     if (artisanUserId == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Erreur: ID de l\'artisan manquant.')),
@@ -212,18 +189,12 @@ class _ArtisanListScreenState extends State<ArtisanListScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Ouverture de la discussion...')),
-    );
-
     final convId = await ConversationService.createOrGetConversation(
       user1Id: widget.currentUserId,
       user2Id: artisanUserId,
     );
 
     if (convId != null && mounted) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -235,12 +206,6 @@ class _ArtisanListScreenState extends State<ArtisanListScreen> {
           ),
         ),
       );
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Impossible d\'ouvrir la conversation.')),
-        );
-      }
     }
   }
 
@@ -249,7 +214,7 @@ class _ArtisanListScreenState extends State<ArtisanListScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Trouvez votre Artisan',
+          'Mes Artisans Contactés', // Changement du titre pour plus de clarté
           style: TextStyle(fontWeight: FontWeight.w600),
         ),
         backgroundColor: Colors.blue.shade600,
@@ -272,7 +237,7 @@ class _ArtisanListScreenState extends State<ArtisanListScreen> {
                   children: [
                     const Icon(Icons.error_outline, color: Colors.red, size: 60),
                     const SizedBox(height: 10),
-                    const Text('Erreur lors du chargement des artisans', style: TextStyle(fontSize: 16)),
+                    const Text('Erreur lors du chargement'),
                     TextButton.icon(
                       onPressed: _refreshArtisans,
                       icon: const Icon(Icons.refresh),
@@ -287,9 +252,9 @@ class _ArtisanListScreenState extends State<ArtisanListScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.people_outline, color: Colors.grey, size: 60),
+                    const Icon(Icons.chat_bubble_outline, color: Colors.grey, size: 60),
                     const SizedBox(height: 10),
-                    const Text('Aucun artisan disponible pour le moment', style: TextStyle(fontSize: 16)),
+                    const Text('Vous n\'avez pas encore contacté d\'artisan'),
                     TextButton.icon(
                       onPressed: _refreshArtisans,
                       icon: const Icon(Icons.refresh),
@@ -301,7 +266,6 @@ class _ArtisanListScreenState extends State<ArtisanListScreen> {
             }
 
             final artisans = snapshot.data!;
-
             return ListView.builder(
               padding: const EdgeInsets.only(top: 8),
               itemCount: artisans.length,

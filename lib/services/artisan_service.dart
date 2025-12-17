@@ -1,10 +1,10 @@
-//lib/services/artisan_service.dart
+// lib/services/artisan_service.dart
+
 import 'dart:convert';
 import 'package:djangomobile/models/artisan_kyc.dart';
 import 'package:djangomobile/models/artisan_model.dart';
 import 'package:http/http.dart' as http;
 import 'api.dart';
-
 import 'package:flutter/foundation.dart'; // Pour kIsWeb
 
 class ArtisanService {
@@ -25,45 +25,45 @@ class ArtisanService {
     }
   }
 
-  // ================== READ ==================
-  static Future<List<Artisan>> getAllArtisans() async {
-    final url = Uri.parse('${Api.baseUrl}/artisan/');
+  // ================== READ (Updated with filter) ==================
+  /// Récupère la liste des artisans. 
+  /// Si [userId] est fourni, ne récupère que les artisans avec qui cet utilisateur a une conversation.
+  static Future<List<Artisan>> getAllArtisans({int? userId}) async {
+    // Construction de l'URL avec paramètre optionnel
+    String urlString = '${Api.baseUrl}/artisan/';
+    if (userId != null) {
+      urlString += '?user_id=$userId';
+    }
+    
+    final url = Uri.parse(urlString);
     
     try {
       final response = await http.get(url);
 
       if (response.statusCode == 200) {
-        // --- ÉTAPE DE DÉBOGAGE : Affiche la réponse réussie pour vérification ---
         print('✅ Réponse API 200 reçue. URL: $url');
-        print('Corps de la réponse: ${response.body.substring(0, response.body.length > 500 ? 500 : response.body.length)}...'); // Limité à 500 caractères
-
+        
         final decodedBody = jsonDecode(response.body);
 
-        // Vérification de la structure du JSON et de la présence de la clé 'artisans'
         if (decodedBody is Map<String, dynamic> && decodedBody.containsKey('artisans')) {
           final dynamic jsonList = decodedBody['artisans'];
 
           if (jsonList is List) {
-            // Mappage réussi
             return jsonList.map((json) => Artisan.fromJson(json)).toList();
           } else {
-            print('❌ Erreur structure JSON: La clé "artisans" existe mais n\'est pas une liste.');
+            print('❌ Erreur structure JSON: "artisans" n\'est pas une liste.');
             return [];
           }
-
         } else {
-          print('❌ Erreur structure JSON: La clé "artisans" est manquante ou le corps n\'est pas un objet JSON valide.');
+          print('❌ Erreur structure JSON: Clé "artisans" manquante.');
           return [];
         }
-
       } else {
-        // En cas de 404, 500, etc.
         print('❌ Erreur récupération artisans (Code ${response.statusCode}): ${response.body}');
         return [];
       }
     } catch (e) {
-      // Attrape les erreurs réseau (connexion refusée) ou de jsonDecode
-      print('🔥 Exception lors de la récupération des artisans (Erreur Réseau/Parse) : $e');
+      print('🔥 Exception lors de la récupération des artisans : $e');
       return [];
     }
   }
@@ -110,6 +110,7 @@ class ArtisanService {
     }
   }
 
+  // ================== KYC SUBMISSION ==================
   static Future<ArtisanKYC?> submitArtisanKYC({
     required int artisanId,
     required String photoProfilPath,
@@ -119,10 +120,8 @@ class ArtisanService {
     final request = http.MultipartRequest('POST', url);
 
     try {
-      // Ajouter le champ texte
       request.fields['artisan'] = artisanId.toString();
 
-      // Fonction pour gérer le fichier selon la plateforme
       Future<http.MultipartFile> _createFilePart(
         String fieldName,
         String filePath,
@@ -132,25 +131,19 @@ class ArtisanService {
           return http.MultipartFile.fromBytes(
             fieldName,
             response.bodyBytes,
-            filename: '${fieldName}_${artisanId}.jpg',
+            filename: '${fieldName}_$artisanId.jpg',
           );
         } else {
           return await http.MultipartFile.fromPath(fieldName, filePath);
         }
       }
 
-      // Ajouter la photo de profil
-      final profilePart = await _createFilePart(
-        'photo_profil',
-        photoProfilPath,
-      );
+      final profilePart = await _createFilePart('photo_profil', photoProfilPath);
       request.files.add(profilePart);
 
-      // Ajouter la CNI
       final cniPart = await _createFilePart('cni', cniPath);
       request.files.add(cniPart);
 
-      // Envoyer la requête
       final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
 
@@ -164,9 +157,7 @@ class ArtisanService {
           cniUrl: '',
         );
       } else {
-        print(
-          'Erreur soumission KYC (${response.statusCode}): ${response.body}',
-        );
+        print('Erreur soumission KYC (${response.statusCode}): ${response.body}');
         return null;
       }
     } catch (e) {

@@ -39,14 +39,13 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
 
   // ================== LOGIQUE DE MESSAGERIE ==================
   Future<void> _handleContactArtisan(Post post) async {
-    // 1. Logs de débogage pour vérifier la résolution de l'ID
     debugPrint('--- Tentative de contact ---');
     debugPrint('Current User ID: $_currentUserId');
     debugPrint('Artisan ID: ${post.artisan?.id}');
     debugPrint('Target User ID: ${post.artisan?.userId}');
 
-    // 2. Vérifications de sécurité
     if (post.artisan == null || post.artisan!.userId == 0) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Données de l'artisan incomplètes. Impossible d'ouvrir la discussion."),
@@ -57,13 +56,14 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
     }
 
     if (post.artisan!.userId == _currentUserId) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Vous ne pouvez pas démarrer une discussion avec vous-même.")),
       );
       return;
     }
 
-    // 3. Affichage du loader
+    if (!mounted) return;
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -71,22 +71,20 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
     );
 
     try {
-      // 4. Appel au backend pour créer/récupérer la conversation
       final convId = await ConversationService.createOrGetConversation(
         user1Id: _currentUserId,
         user2Id: post.artisan!.userId,
       );
 
       if (!mounted) return;
-      Navigator.pop(context); // Fermer le loader
+      Navigator.pop(context);
 
       if (convId != null) {
-        // Préparer le nom d'affichage
         final String displayName = post.artisan!.prenom.isNotEmpty || post.artisan!.nom.isNotEmpty
             ? "${post.artisan!.prenom} ${post.artisan!.nom}".trim()
             : "Artisan #${post.artisan!.id}";
 
-        // 5. Navigation vers l'écran de chat
+        if (!mounted) return;
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -102,8 +100,9 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
         throw Exception("ID de conversation nul");
       }
     } catch (e) {
+      debugPrint('❌ Erreur contact artisan: $e');
       if (mounted) {
-        if (Navigator.canPop(context)) Navigator.pop(context); // Sécurité loader
+        if (Navigator.canPop(context)) Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text("Erreur de connexion : $e"), backgroundColor: Colors.red),
         );
@@ -127,25 +126,36 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
 
   Future<void> _loadPosts() async {
     if (_isLoading || !_hasMore) return;
+    
     setState(() => _isLoading = true);
 
     try {
+      debugPrint('📥 Chargement des posts - Page: $_currentPage');
       final newPosts = await PostService.getPosts(page: _currentPage, pageSize: _pageSize);
+      
+      if (!mounted) return;
+      
       setState(() {
         _posts.addAll(newPosts);
         _currentPage++;
         _isLoading = false;
         if (newPosts.length < _pageSize) _hasMore = false;
       });
+      
+      debugPrint('✅ ${newPosts.length} posts chargés');
     } catch (e) {
-      debugPrint('Erreur chargement posts: $e');
-      setState(() => _isLoading = false);
+      debugPrint('❌ Erreur chargement posts: $e');
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
   Future<void> _handleLikeToggle(Post post) async {
     try {
+      debugPrint('👍 Toggle like pour post ${post.id}');
       final result = await PostService.toggleLike(postId: post.id, userId: _currentUserId);
+      
       if (result != null && mounted) {
         setState(() {
           final index = _posts.indexWhere((p) => p.id == post.id);
@@ -156,30 +166,51 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
             );
           }
         });
+        debugPrint('✅ Like mis à jour: ${result['likes_count']} likes');
       }
     } catch (e) {
-      debugPrint('Erreur Like: $e');
+      debugPrint('❌ Erreur Like: $e');
     }
   }
 
   void _showCommentsModal(Post post) {
+    debugPrint('💬 Ouverture des commentaires pour post ${post.id}');
+    
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => CommentSheet(postId: post.id, currentUserId: _currentUserId),
-    ).then((_) => _reloadPostCommentCount(post.id));
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => CommentSheet(
+        postId: post.id,
+        currentUserId: _currentUserId,
+      ),
+    ).then((_) {
+      debugPrint('🔄 Modal fermé, rechargement du compteur de commentaires');
+      _reloadPostCommentCount(post.id);
+    });
   }
 
   Future<void> _reloadPostCommentCount(int postId) async {
-    final updatedPost = await PostService.getPostDetail(postId);
-    if (updatedPost != null && mounted) {
-      setState(() {
-        final index = _posts.indexWhere((p) => p.id == postId);
-        if (index != -1) {
-          _posts[index] = _posts[index].copyWith(commentsCount: updatedPost.commentsCount);
-        }
-      });
+    try {
+      debugPrint('🔄 Rechargement du compteur pour post $postId');
+      final updatedPost = await PostService.getPostDetail(postId);
+      
+      if (updatedPost != null && mounted) {
+        setState(() {
+          final index = _posts.indexWhere((p) => p.id == postId);
+          if (index != -1) {
+            _posts[index] = _posts[index].copyWith(
+              commentsCount: updatedPost.commentsCount,
+            );
+            debugPrint('✅ Compteur mis à jour: ${updatedPost.commentsCount} commentaires');
+          }
+        });
+      }
+    } catch (e) {
+      debugPrint('❌ Erreur rechargement compteur: $e');
     }
   }
 
@@ -190,6 +221,7 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.05),
@@ -257,9 +289,15 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(post.titre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                Text(
+                  post.titre,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                ),
                 const SizedBox(height: 6),
-                Text(post.description, style: TextStyle(fontSize: 15, color: Colors.grey[800])),
+                Text(
+                  post.description,
+                  style: TextStyle(fontSize: 15, color: Colors.grey[800]),
+                ),
                 const SizedBox(height: 12),
               ],
             ),
@@ -267,10 +305,13 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
 
           // Média (Image ou Vidéo)
           if (post.mediaUrl != null)
-            SizedBox(
-              width: double.infinity,
-              height: 300,
-              child: PostMediaViewer(mediaUrl: post.mediaUrl!, isVideo: isVideo),
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(0)),
+              child: SizedBox(
+                width: double.infinity,
+                height: 300,
+                child: PostMediaViewer(mediaUrl: post.mediaUrl!, isVideo: isVideo),
+              ),
             ),
 
           // Barre d'actions (Like / Comment)
@@ -298,10 +339,16 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
     );
   }
 
-  Widget _actionButton({required IconData icon, required String label, required Color color, required VoidCallback onTap}) {
+  Widget _actionButton({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
     return Expanded(
       child: InkWell(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Row(
@@ -309,7 +356,10 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
             children: [
               Icon(icon, color: color, size: 22),
               const SizedBox(width: 6),
-              Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
+              Text(
+                label,
+                style: TextStyle(fontWeight: FontWeight.w600, color: color),
+              ),
             ],
           ),
         ),
@@ -324,20 +374,31 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Colors.white,
-        title: const Text('Fil d\'actualité', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Fil d\'actualité',
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+        ),
       ),
       body: _posts.isEmpty && _isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: () async {
-                setState(() { _posts.clear(); _currentPage = 1; _hasMore = true; });
+                debugPrint('🔄 Pull to refresh déclenché');
+                setState(() {
+                  _posts.clear();
+                  _currentPage = 1;
+                  _hasMore = true;
+                });
                 await _loadPosts();
               },
               child: ListView.builder(
                 controller: _scrollController,
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 itemCount: _posts.length + (_hasMore ? 1 : 0),
                 itemBuilder: (context, index) {
-                  if (index < _posts.length) return _buildPostItem(_posts[index]);
+                  if (index < _posts.length) {
+                    return _buildPostItem(_posts[index]);
+                  }
                   return const Padding(
                     padding: EdgeInsets.all(16.0),
                     child: Center(child: CircularProgressIndicator()),
