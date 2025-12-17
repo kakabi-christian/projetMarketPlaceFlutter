@@ -1,7 +1,7 @@
-// lib/screens/post_feed_screen.dart
-
 import 'package:djangomobile/models/post_model.dart';
+import 'package:djangomobile/screens/client/messages_screen.dart';
 import 'package:djangomobile/services/post_service.dart';
+import 'package:djangomobile/services/conversation_service.dart';
 import 'package:djangomobile/widgets/post_media_viewer.dart';
 import 'package:flutter/material.dart';
 import 'package:djangomobile/widgets/comment_sheet.dart';
@@ -20,6 +20,8 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
   bool _isLoading = false;
   bool _hasMore = true;
   final ScrollController _scrollController = ScrollController();
+  
+  // TODO : Récupérer dynamiquement via un Provider ou service Auth
   final int _currentUserId = 1;
 
   @override
@@ -34,6 +36,82 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
     _scrollController.dispose();
     super.dispose();
   }
+
+  // ================== LOGIQUE DE MESSAGERIE ==================
+  Future<void> _handleContactArtisan(Post post) async {
+    // 1. Logs de débogage pour vérifier la résolution de l'ID
+    debugPrint('--- Tentative de contact ---');
+    debugPrint('Current User ID: $_currentUserId');
+    debugPrint('Artisan ID: ${post.artisan?.id}');
+    debugPrint('Target User ID: ${post.artisan?.userId}');
+
+    // 2. Vérifications de sécurité
+    if (post.artisan == null || post.artisan!.userId == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Données de l'artisan incomplètes. Impossible d'ouvrir la discussion."),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    if (post.artisan!.userId == _currentUserId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Vous ne pouvez pas démarrer une discussion avec vous-même.")),
+      );
+      return;
+    }
+
+    // 3. Affichage du loader
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(child: CircularProgressIndicator()),
+    );
+
+    try {
+      // 4. Appel au backend pour créer/récupérer la conversation
+      final convId = await ConversationService.createOrGetConversation(
+        user1Id: _currentUserId,
+        user2Id: post.artisan!.userId,
+      );
+
+      if (!mounted) return;
+      Navigator.pop(context); // Fermer le loader
+
+      if (convId != null) {
+        // Préparer le nom d'affichage
+        final String displayName = post.artisan!.prenom.isNotEmpty || post.artisan!.nom.isNotEmpty
+            ? "${post.artisan!.prenom} ${post.artisan!.nom}".trim()
+            : "Artisan #${post.artisan!.id}";
+
+        // 5. Navigation vers l'écran de chat
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => MessagesScreen1(
+              convId: convId,
+              currentUserId: _currentUserId,
+              interlocutorId: post.artisan!.userId,
+              interlocutorName: displayName,
+            ),
+          ),
+        );
+      } else {
+        throw Exception("ID de conversation nul");
+      }
+    } catch (e) {
+      if (mounted) {
+        if (Navigator.canPop(context)) Navigator.pop(context); // Sécurité loader
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Erreur de connexion : $e"), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  // ================== LOGIQUE DU FLUX ==================
 
   bool _isVideoUrl(String url) {
     url = url.toLowerCase();
@@ -59,9 +137,8 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
         _isLoading = false;
         if (newPosts.length < _pageSize) _hasMore = false;
       });
-      print('LOG: Posts chargés. Page: ${_currentPage - 1}, Nouveaux: ${newPosts.length}, Total: ${_posts.length}');
     } catch (e) {
-      print('Erreur chargement posts: $e');
+      debugPrint('Erreur chargement posts: $e');
       setState(() => _isLoading = false);
     }
   }
@@ -81,18 +158,7 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
         });
       }
     } catch (e) {
-      print('Erreur Like: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Erreur: Impossible de mettre à jour le like.'),
-            backgroundColor: Colors.red[700],
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            margin: const EdgeInsets.all(16),
-          ),
-        );
-      }
+      debugPrint('Erreur Like: $e');
     }
   }
 
@@ -135,26 +201,15 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // En-tête du post
+          // En-tête avec bouton Contacter
           Padding(
             padding: const EdgeInsets.fromLTRB(16.0, 12.0, 12.0, 12.0),
             child: Row(
               children: [
-                Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [Colors.blue.shade400, Colors.purple.shade400],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  padding: const EdgeInsets.all(2),
-                  child: const CircleAvatar(
-                    radius: 22,
-                    backgroundColor: Colors.white,
-                    child: Icon(Icons.person, color: Colors.grey, size: 28),
-                  ),
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: Colors.blue.shade100,
+                  child: const Icon(Icons.person, color: Colors.blue),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -165,11 +220,8 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
                         children: [
                           Flexible(
                             child: Text(
-                              '${post.artisan?.prenom ?? 'Artisan'} ${post.artisan?.nom ?? 'Inconnu'}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
+                              '${post.artisan?.prenom ?? ""} ${post.artisan?.nom ?? ""}'.trim(),
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -179,144 +231,88 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
                           ],
                         ],
                       ),
-                      const SizedBox(height: 2),
                       Text(
                         post.createdAt.toString().split(' ')[0],
-                        style: TextStyle(
-                          color: Colors.grey[600],
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: Colors.grey[600], fontSize: 13),
                       ),
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.more_vert, color: Colors.grey),
-                  onPressed: () {},
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                TextButton.icon(
+                  onPressed: () => _handleContactArtisan(post),
+                  icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                  label: const Text("Contacter"),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.blueAccent,
+                    visualDensity: VisualDensity.compact,
+                  ),
                 ),
               ],
             ),
           ),
 
-          // Contenu texte
+          // Contenu Texte
           Padding(
-            padding: const EdgeInsets.fromLTRB(16.0, 0, 16.0, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  post.titre,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 17,
-                    height: 1.3,
-                  ),
-                ),
+                Text(post.titre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
                 const SizedBox(height: 6),
-                Text(
-                  post.description,
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: Colors.grey[800],
-                    height: 1.4,
-                  ),
-                ),
+                Text(post.description, style: TextStyle(fontSize: 15, color: Colors.grey[800])),
                 const SizedBox(height: 12),
               ],
             ),
           ),
 
-          // Image/Vidéo avec taille fixe
+          // Média (Image ou Vidéo)
           if (post.mediaUrl != null)
-            ClipRect(
-              child: SizedBox(
-                width: double.infinity,
-                height: 300, // Hauteur fixe pour uniformité
-                child: PostMediaViewer(
-                  mediaUrl: post.mediaUrl!,
-                  isVideo: isVideo,
-                ),
-              ),
+            SizedBox(
+              width: double.infinity,
+              height: 300,
+              child: PostMediaViewer(mediaUrl: post.mediaUrl!, isVideo: isVideo),
             ),
 
-          // Actions (Like, Comment)
+          // Barre d'actions (Like / Comment)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             child: Row(
               children: [
-                Expanded(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => _handleLikeToggle(post),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              post.isLiked ? Icons.favorite : Icons.favorite_border,
-                              color: post.isLiked ? Colors.red[600] : Colors.grey[700],
-                              size: 22,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${post.likesCount}',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: post.isLiked ? Colors.red[600] : Colors.grey[800],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                _actionButton(
+                  icon: post.isLiked ? Icons.favorite : Icons.favorite_border,
+                  label: '${post.likesCount}',
+                  color: post.isLiked ? Colors.red : Colors.grey[700]!,
+                  onTap: () => _handleLikeToggle(post),
                 ),
-                Container(
-                  width: 1,
-                  height: 24,
-                  color: Colors.grey[300],
-                ),
-                Expanded(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => _showCommentsModal(post),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.mode_comment_outlined,
-                              color: Colors.grey[700],
-                              size: 22,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${post.commentsCount}',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.grey[800],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                _actionButton(
+                  icon: Icons.mode_comment_outlined,
+                  label: '${post.commentsCount}',
+                  color: Colors.grey[700]!,
+                  onTap: () => _showCommentsModal(post),
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _actionButton({required IconData icon, required String label, required Color color, required VoidCallback onTap}) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 22),
+              const SizedBox(width: 6),
+              Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -328,50 +324,23 @@ class _PostFeedScreenState extends State<PostFeedScreen> {
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Colors.white,
-        title: const Text(
-          'Fil d\'actualité',
-          style: TextStyle(
-            color: Colors.black87,
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search, color: Colors.black87),
-            onPressed: () {},
-          ),
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined, color: Colors.black87),
-            onPressed: () {},
-          ),
-        ],
+        title: const Text('Fil d\'actualité', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
       ),
       body: _posts.isEmpty && _isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: () async {
-                setState(() {
-                  _posts.clear();
-                  _currentPage = 1;
-                  _hasMore = true;
-                });
+                setState(() { _posts.clear(); _currentPage = 1; _hasMore = true; });
                 await _loadPosts();
               },
               child: ListView.builder(
                 controller: _scrollController,
-                padding: const EdgeInsets.only(top: 8),
                 itemCount: _posts.length + (_hasMore ? 1 : 0),
                 itemBuilder: (context, index) {
                   if (index < _posts.length) return _buildPostItem(_posts[index]);
-                  return Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.blue.shade400),
-                      ),
-                    ),
+                  return const Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: Center(child: CircularProgressIndicator()),
                   );
                 },
               ),

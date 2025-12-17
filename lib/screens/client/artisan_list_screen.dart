@@ -227,7 +227,7 @@ class _ArtisanListScreenState extends State<ArtisanListScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => MessagesScreen(
+          builder: (_) => MessagesScreen1(
             convId: convId,
             currentUserId: widget.currentUserId,
             interlocutorId: artisanUserId,

@@ -10,6 +10,7 @@ import '../models/post_comment_model.dart';
 import 'api.dart'; 
 
 class PostService {
+  // 1️⃣ CRÉER UN POST
   static Future<Post?> createPost({
     required int artisanId,
     required String titre,
@@ -67,17 +68,22 @@ class PostService {
     }
   }
 
+  // 2️⃣ RÉCUPÉRER LES POSTS (GLOBAL OU FILTRÉ PAR ARTISAN)
   static Future<List<Post>> getPosts({int page = 1, int pageSize = 10, int? artisanId}) async {
-    print('--- getPosts START ---');
+    print('--- getPosts START (ArtisanID: $artisanId) ---');
+    // Construction de l'URL avec les paramètres de pagination et de filtre
     String url = '${Api.baseUrl}/posts/?page=$page&page_size=$pageSize';
-    if (artisanId != null) url += '&artisan_id=$artisanId';
+    if (artisanId != null) {
+      url += '&artisan_id=$artisanId';
+    }
     
     try {
       final response = await http.get(Uri.parse(url));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return data['posts'].map<Post>((postJson) => Post.fromJson(postJson)).toList();
+        final List<dynamic> postsList = data['posts'] ?? [];
+        return postsList.map<Post>((postJson) => Post.fromJson(postJson)).toList();
       } else {
         print('Erreur récupération posts: ${response.body}');
         return [];
@@ -88,6 +94,14 @@ class PostService {
     }
   }
 
+  // 3️⃣ RÉCUPÉRER LES POSTS D'UN ARTISAN SPÉCIFIQUE
+  // On réutilise getPosts pour éviter la duplication de code et utiliser les bonnes routes Django
+  static Future<List<Post>> getPostsByArtisan(int artisanId) async {
+    print('--- getPostsByArtisan START ---');
+    return await getPosts(artisanId: artisanId);
+  }
+
+  // 4️⃣ DÉTAIL D'UN POST
   static Future<Post?> getPostDetail(int postId) async {
     print('--- getPostDetail START ---');
     try {
@@ -105,6 +119,7 @@ class PostService {
     }
   }
 
+  // 5️⃣ SUPPRIMER UN POST
   static Future<bool> deletePost(int postId) async {
     print('--- deletePost START ---');
     try {
@@ -116,6 +131,7 @@ class PostService {
     }
   }
   
+  // 6️⃣ LIKER / UNLIKER
   static Future<Map<String, dynamic>?> toggleLike({required int postId, required int userId}) async {
     print('--- toggleLike START ---');
     try {
@@ -138,6 +154,7 @@ class PostService {
     }
   }
   
+  // 7️⃣ RÉCUPÉRER COMMENTAIRES
   static Future<List<PostComment>> getComments(int postId) async {
     print('--- getComments START ---');
     try {
@@ -160,6 +177,7 @@ class PostService {
     }
   }
 
+  // 8️⃣ CRÉER UN COMMENTAIRE
   static Future<PostComment?> createComment({
     required int postId,
     required int userId,
@@ -185,29 +203,4 @@ class PostService {
       return null;
     }
   }
-
-
-  static Future<List<Post>> getPostsByArtisan(int artisanId) async {
-  print('--- getPostsByArtisan START ---');
-  try {
-    final response = await http.get(
-      Uri.parse('${Api.baseUrl}/artisan/$artisanId/posts/'),
-    );
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-
-      final List<dynamic> postsJson = data['posts'] ?? [];
-      return postsJson.map((json) => Post.fromJson(json)).toList();
-    } else {
-      print('Erreur posts artisan: ${response.body}');
-      return [];
-    }
-  } catch (e) {
-    print('Exception posts artisan: $e');
-    return [];
-  }
 }
-}
-
-

@@ -33,7 +33,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => MessagesScreen(
+        builder: (_) => MessagesScreen1(
           convId: conv.id,
           currentUserId: widget.currentUserId,
           interlocutorId: conv.interlocuteurId,

@@ -1,4 +1,4 @@
-import 'package:djangomobile/screens/client/MessagesScreen.dart';
+import 'package:djangomobile/screens/client/messages_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -34,7 +34,7 @@ class _ArtisanConversationsScreenState extends State<ArtisanConversationsScreen>
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => MessagesScreen(
+        builder: (_) => MessagesScreen1(
           convId: conv.id,
           currentUserId: widget.currentUserId,
           interlocutorId: conv.interlocuteurId,

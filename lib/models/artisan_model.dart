@@ -1,8 +1,9 @@
 // lib/models/artisan_model.dart
+
 class Artisan {
   final int id;
-  final int userId;
-  final String nom; // prénom/nom du propriétaire (s'il est fourni par le backend)
+  final int userId; // L'ID de la table User (crucial pour la messagerie)
+  final String nom;
   final String prenom;
   final double? rating;
   final String? description;
@@ -24,29 +25,38 @@ class Artisan {
     this.isVerified,
   });
 
-  // Convertir JSON en objet Artisan
   factory Artisan.fromJson(Map<String, dynamic> json) {
+    // 1. Extraction intelligente de l'ID Utilisateur (User)
+    int extractedUserId = 0;
+    
+    if (json['user'] != null) {
+      if (json['user'] is int) {
+        // Cas : Django renvoie "user": 12
+        extractedUserId = json['user'];
+      } else if (json['user'] is Map) {
+        // Cas : Django renvoie "user": {"id": 12, "nom": "..."}
+        extractedUserId = json['user']['id'] ?? json['user']['user_id'] ?? 0;
+      }
+    } else if (json['user_id'] != null) {
+      // Cas : La clé s'appelle explicitement user_id
+      extractedUserId = int.tryParse(json['user_id'].toString()) ?? 0;
+    }
+
     return Artisan(
-      id: json['id'],
-      userId: json['user_id'] ?? json['user'] ?? 0,
-      nom: json['nom'] ?? json['nom_complete'] ?? '',
-      prenom: json['prenom'] ?? '',
-      rating: json['rating'] != null
-          ? double.tryParse(json['rating'].toString())
-          : null,
-      description: json['description'],
-      adresse: json['adresse'],
-      latitude: (json['latitude'] != null)
-          ? double.tryParse(json['latitude'].toString())
-          : null,
-      longitude: (json['longitude'] != null)
-          ? double.tryParse(json['longitude'].toString())
-          : null,
+      id: json['id'] ?? 0,
+      userId: extractedUserId,
+      // On récupère les noms soit à la racine de l'artisan, soit dans l'objet user imbriqué
+      nom: json['nom'] ?? (json['user'] is Map ? json['user']['nom'] : '') ?? '',
+      prenom: json['prenom'] ?? (json['user'] is Map ? json['user']['prenom'] : '') ?? '',
+      rating: json['rating'] != null ? double.tryParse(json['rating'].toString()) : null,
+      description: json['description'] ?? '',
+      adresse: json['adresse'] ?? '',
+      latitude: json['latitude'] != null ? double.tryParse(json['latitude'].toString()) : null,
+      longitude: json['longitude'] != null ? double.tryParse(json['longitude'].toString()) : null,
       isVerified: json['is_verified'] ?? false,
     );
   }
 
-  // Convertir objet Artisan en JSON
   Map<String, dynamic> toJson() {
     return {
       'id': id,

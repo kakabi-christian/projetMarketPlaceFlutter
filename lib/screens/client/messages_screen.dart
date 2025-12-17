@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import '../../services/message_service.dart';
 import '../../models/message_model.dart';
 
-class MessagesScreen extends StatefulWidget {
+class MessagesScreen1 extends StatefulWidget {
   final int convId;
   final int currentUserId;
   final int interlocutorId;
   final String? interlocutorName;
 
-  const MessagesScreen({
+  const MessagesScreen1({
     Key? key,
     required this.convId,
     required this.currentUserId,
@@ -17,10 +17,10 @@ class MessagesScreen extends StatefulWidget {
   }) : super(key: key);
 
   @override
-  State<MessagesScreen> createState() => _MessagesScreenState();
+  State<MessagesScreen1> createState() => _MessagesScreenState();
 }
 
-class _MessagesScreenState extends State<MessagesScreen> {
+class _MessagesScreenState extends State<MessagesScreen1> {
   List<Message> _messages = [];
   final TextEditingController _textController = TextEditingController();
   late Future<List<Message>> _initialLoadFuture;
