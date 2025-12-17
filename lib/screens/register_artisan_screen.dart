@@ -143,7 +143,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1F2937),
+                    color: Colors.red,
                     letterSpacing: -0.5,
                   ),
                 ),
@@ -152,7 +152,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                   'Étape 1 : Vos informations personnelles', // Sous-titre mis à jour
                   style: TextStyle(
                     fontSize: 16,
-                    color: Colors.grey[600],
+                    color: Colors.redAccent,
                     fontWeight: FontWeight.w400,
                   ),
                 ),
@@ -213,7 +213,7 @@ class _RegisterArtisanScreenState extends State<RegisterArtisanScreen> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2),
+                      borderSide: const BorderSide(color: Colors.red, width: 2),
                     ),
                     errorBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
